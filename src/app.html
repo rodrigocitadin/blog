@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#1c35c9" />
+		<link rel="icon" href="%sveltekit.assets%/favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="%sveltekit.assets%/android-chrome-192x192.png" sizes="192x192" />
+		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
+		<link
+			rel="alternate"
+			type="application/rss+xml"
+			title="Citadin"
+			href="%sveltekit.assets%/index.xml"
+		/>
+		<script>
+			// Texts marked data-scatter stay hidden until their letters arrive (see lib/letters.ts).
+			// Only where that can work, and never for long if the app fails to start.
+			if (window.CSS && CSS.highlights && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+				document.documentElement.classList.add('scatter');
+				setTimeout(function () {
+					if (!document.documentElement.dataset.started)
+						document.documentElement.classList.remove('scatter');
+				}, 4000);
+			}
+			document.documentElement.classList.add('js');
+		</script>
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

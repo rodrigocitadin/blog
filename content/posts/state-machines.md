@@ -5,6 +5,7 @@ title = 'Why you should write State Machines'
 description = 'Your payment flow rules are spread across every file. Learn how a state machine puts them in one table, kills race conditions, and gives you tests and docs for free.'
 toc = true
 math = true
+figure = 'throne'
 +++
 
 Let's say that you have a payments service, and you just received a payment order. This is your workflow:
