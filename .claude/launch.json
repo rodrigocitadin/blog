@@ -12,6 +12,12 @@
 			"runtimeExecutable": "pnpm",
 			"runtimeArgs": ["preview", "--port", "4173", "--strictPort"],
 			"port": 4173
+		},
+		{
+			"name": "cloudflare",
+			"runtimeExecutable": "pnpm",
+			"runtimeArgs": ["exec", "wrangler", "dev", "--port", "8787"],
+			"port": 8787
 		}
 	]
 }

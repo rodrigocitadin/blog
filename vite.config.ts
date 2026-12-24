@@ -9,7 +9,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			// Every page is plain HTML in build/. See vercel.json for how it is served.
+			// Every page is plain HTML in build/. See wrangler.jsonc for how it is served.
 			adapter: adapter({ fallback: '404.html' })
 		})
 	]

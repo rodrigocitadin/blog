@@ -1,0 +1,11 @@
+{
+	"$schema": "https://unpkg.com/wrangler/config-schema.json",
+	"name": "citadin",
+	"compatibility_date": "2026-10-23",
+	// Only files, no Worker code: what `pnpm build` leaves in build/.
+	"assets": {
+		"directory": "./build",
+		"html_handling": "force-trailing-slash",
+		"not_found_handling": "404-page"
+	}
+}
