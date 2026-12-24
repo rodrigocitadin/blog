@@ -6,6 +6,11 @@ const ROW = 6;
 const RAMP = '8%θ∂π√≠×÷=+:·';
 const WHITE = 0xffffffff;
 const AWAY = -1e4;
+/** How far he leans, as a part of his width. */
+const LEAN_X = 0.05;
+const LEAN_Y = 0.034;
+/** How long he takes to follow the pointer, in milliseconds. */
+const LAG = 220;
 
 /** What each cell of 4 × 6 dots shows. */
 const DOTS = 0;
@@ -33,6 +38,7 @@ export function engraving(url: string, covered: () => boolean): Attachment<HTMLC
 
 		let map: ImageBitmap | null = null;
 		let k = 2; // canvas pixels per dot
+		let phone = false;
 		let w = 0;
 		let h = 0;
 		let cols = 0;
@@ -46,17 +52,27 @@ export function engraving(url: string, covered: () => boolean): Attachment<HTMLC
 		let slopeX = new Float32Array(0);
 		let slopeY = new Float32Array(0);
 		let bits = new Uint8Array(0);
+		// per row: where he can be, however far he leans. Nothing outside of it is ever computed.
+		let from = new Int32Array(0);
+		let to = new Int32Array(0);
+		/** What three rows of dots still owe to each other. */
+		let error = new Float32Array(0);
 		let image = new ImageData(1, 1);
 		let dots = new Uint32Array(image.data.buffer);
 		// per cell
 		let state = new Uint8Array(0);
 		let tones = new Float32Array(0);
+		let count = new Uint8Array(0);
 		let worn = new Uint8Array(0);
+		let near = new Uint8Array(0);
 
 		let [mx, my, tx, ty] = [0, 0, 0, 0];
 		let [px, py] = [AWAY, AWAY];
 		let touched = -1e9;
 		let born = 0;
+		let before = 0;
+		/** What a frame costs on this computer, in milliseconds. */
+		let cost = 0;
 		let slip: { row: number; rows: number; by: number; until: number } | null = null;
 		let nextSlip = 5000;
 		let pose = '';
@@ -92,11 +108,34 @@ export function engraving(url: string, covered: () => boolean): Attachment<HTMLC
 					slopeY[i] = ((depth[i + 3 * w] - depth[i - 3 * w]) * span) / 24;
 				}
 
+			const [leanX, leanY] = [
+				Math.ceil(span * LEAN_X * 0.7) + 1,
+				Math.ceil(span * LEAN_Y * 0.7) + 1
+			];
+			from = new Int32Array(h).fill(w);
+			to = new Int32Array(h);
+			for (let y = 0; y < h; y++) {
+				const row = inside.subarray(y * w, (y + 1) * w);
+				const first = row.indexOf(1);
+				if (first < 0) continue;
+				const [left, right] = [
+					Math.max(0, first - leanX),
+					Math.min(w, row.lastIndexOf(1) + leanX + 1)
+				];
+				for (let v = Math.max(0, y - leanY); v <= Math.min(h - 1, y + leanY); v++) {
+					from[v] = Math.min(from[v], left);
+					to[v] = Math.max(to[v], right);
+				}
+			}
+			error = new Float32Array((w + 4) * 3);
+
 			cols = Math.ceil(w / COL);
 			rows = Math.ceil(h / ROW);
 			state = new Uint8Array(cols * rows);
 			tones = new Float32Array(cols * rows);
+			count = new Uint8Array(cols * rows);
 			worn = new Uint8Array(cols * rows);
+			near = new Uint8Array(cols * rows);
 			// he comes apart at the foot
 			for (let row = 0; row < rows; row++)
 				for (let col = 0; col < cols; col++) {
@@ -113,57 +152,90 @@ export function engraving(url: string, covered: () => boolean): Attachment<HTMLC
 			pose = last = '';
 		}
 
-		/** Lean by the depth, light from the pointer's side, then reduce to dots (Atkinson, 1984). */
+		/**
+		 * Lean by the depth, light from the pointer's side, then reduce to dots (Atkinson, 1984). It runs
+		 * for some hundred thousand dots per frame, so there is nothing in the loop but arithmetic.
+		 */
 		function engrave(X: number, Y: number) {
-			const sx = X * span * 0.05;
-			const sy = Y * span * 0.034;
-			const stride = w + 4;
-			const error = new Float32Array(stride * (h + 2));
-			const count = new Uint8Array(state.length);
-			tones.fill(0);
-			for (let y = 0; y < h; y++)
-				for (let x = 0; x < w; x++) {
+			// Local names, which the browser reads much faster than those outside of the function.
+			const [W, H, C] = [w, h, cols];
+			const [L, D, I, SX, SY, B] = [light, depth, inside, slopeX, slopeY, bits];
+			const [E, T, N] = [error, tones, count];
+			const sx = X * span * LEAN_X;
+			const sy = Y * span * LEAN_Y;
+			const [right, foot] = [W - 1, H - 1];
+			const stride = W + 4;
+			let [now, next, after] = [0, stride, 2 * stride];
+			E.fill(0);
+			T.fill(0);
+			N.fill(0);
+			for (let y = 0; y < H; y++) {
+				const cells = Math.floor(y / ROW) * C;
+				const end = to[y];
+				for (let x = from[y], at = y * W + x; x < end; x++, at++) {
 					let z = 0.35;
 					let i = 0;
 					for (let n = 0; n < 3; n++) {
-						const u = clamp(Math.round(x - (z - 0.3) * sx), 0, w - 1);
-						const v = clamp(Math.round(y - (z - 0.3) * sy), 0, h - 1);
-						i = v * w + u;
-						z = (z + depth[i]) / 2;
+						let u = (x - (z - 0.3) * sx + 0.5) | 0;
+						let v = (y - (z - 0.3) * sy + 0.5) | 0;
+						if (u < 0) u = 0;
+						else if (u > right) u = right;
+						if (v < 0) v = 0;
+						else if (v > foot) v = foot;
+						i = v * W + u;
+						z = (z + D[i]) / 2;
 					}
-					const at = y * w + x;
-					if (!inside[i]) {
-						bits[at] = 0;
+					if (I[i] === 0) {
+						B[at] = 0;
 						continue;
 					}
-					const tone = light[i] * (1 + 0.6 * clamp(-slopeX[i] * X - slopeY[i] * Y));
-					const j = y * stride + x + 1;
-					const wanted = tone + error[j];
+					let turned = -SX[i] * X - SY[i] * Y;
+					if (turned > 1) turned = 1;
+					else if (turned < -1) turned = -1;
+					const tone = L[i] * (1 + 0.6 * turned);
+					const wanted = tone + E[now + x + 1];
 					const bit = wanted > 0.5 ? 1 : 0;
-					bits[at] = bit;
+					B[at] = bit;
 					const rest = (wanted - bit) / 8;
-					error[j + 1] += rest;
-					error[j + 2] += rest;
-					error[j + stride - 1] += rest;
-					error[j + stride] += rest;
-					error[j + stride + 1] += rest;
-					error[j + 2 * stride] += rest;
-					const cell = Math.floor(y / ROW) * cols + Math.floor(x / COL);
-					tones[cell] += tone;
-					count[cell]++;
+					E[now + x + 2] += rest;
+					E[now + x + 3] += rest;
+					E[next + x] += rest;
+					E[next + x + 1] += rest;
+					E[next + x + 2] += rest;
+					E[after + x + 1] += rest;
+					const cell = cells + (x >> 2);
+					T[cell] += tone;
+					N[cell]++;
 				}
-			for (let q = 0; q < tones.length; q++) tones[q] = count[q] > 8 ? tones[q] / count[q] : -1;
+				E.fill(0, now, now + stride);
+				[now, next, after] = [next, after, now];
+			}
+			for (let q = 0; q < T.length; q++) T[q] = N[q] > 8 ? T[q] / N[q] : -1;
+		}
+
+		/** Leaves out the dots of the cells that show something else. */
+		function compose() {
+			const [W, C, B, S, O] = [w, cols, bits, state, dots];
+			for (let y = 0; y < h; y++) {
+				const cells = Math.floor(y / ROW) * C;
+				const end = y * W + to[y];
+				for (let x = from[y], i = y * W + x; i < end; x++, i++)
+					O[i] = B[i] === 1 && S[cells + (x >> 2)] === DOTS ? WHITE : 0;
+			}
 		}
 
 		const act: Act = {
 			ready: false,
 			covered,
-			// lively while someone is there, slow when nobody is looking closely
-			gap: (t) => (t - touched < 1500 || t - born < 2200 || slip ? 40 : 160),
+			// Every frame while someone is there, or every other one on phones and slow computers. Slow when nobody
+			// is looking closely.
+			gap: (t) =>
+				t - touched < 1500 || t - born < 2200 || slip ? (phone || cost > 11 ? 25 : 0) : 160,
 			resize() {
 				const dpr = Math.min(3, window.devicePixelRatio || 1);
 				const width = canvas.clientWidth;
 				if (!width) return;
+				phone = innerWidth < 800;
 				k = Math.max(1, Math.round((width < 560 ? 1.5 : 2) * dpr));
 				w = Math.floor((width * dpr) / k);
 				h = Math.floor((canvas.clientHeight * dpr) / k);
@@ -194,8 +266,11 @@ export function engraving(url: string, covered: () => boolean): Attachment<HTMLC
 						ty = Math.sin(t / 7900) * 0.25;
 						px = py = AWAY;
 					}
-					mx += (tx - mx) * 0.2;
-					my += (ty - my) * 0.2;
+					// by the clock, so that he moves alike on every computer
+					const step = 1 - Math.exp(-Math.min(250, t - before) / LAG);
+					before = t;
+					mx += (tx - mx) * step;
+					my += (ty - my) * step;
 					if (t > nextSlip) {
 						slip = {
 							row: Math.floor(Math.random() * rows * 0.8),
@@ -225,31 +300,40 @@ export function engraving(url: string, covered: () => boolean): Attachment<HTMLC
 				].join();
 				if (key === last) return;
 				last = key;
+				const started = performance.now();
 				if (now !== pose) {
 					engrave(X, Y);
 					pose = now;
 				}
 
+				// Around the pointer the dots turn into symbols. `near` marks the cells within reach of it.
 				const reach = span * 0.13;
-				const distance = (col: number, row: number) =>
-					Math.hypot((col + 0.5) * COL - px, (row + 0.5) * ROW - py);
-				for (let row = 0, q = 0; row < rows; row++)
+				const arriving = age < 2200;
+				for (let row = 0, q = 0; row < rows; row++) {
+					const down = (row + 0.5) * ROW - py;
+					const level = pointed && Math.abs(down) < reach;
 					for (let col = 0; col < cols; col++, q++) {
-						const n = random(row * 131 + col);
-						const d = distance(col, row);
 						let s = worn[q];
-						if (d < reach && n > d / reach - 0.25) s = Math.max(s, SYMBOL);
-						// he arrives cell by cell: nothing, then symbols, then dots
-						if (n * 1500 > age - 500) s = Math.max(s, SYMBOL);
-						if (n * 1500 > age) s = NOTHING;
+						near[q] = 0;
+						if (level) {
+							const across = (col + 0.5) * COL - px;
+							const d = Math.sqrt(across * across + down * down);
+							if (d < reach) {
+								near[q] = 1;
+								if (s === DOTS && random(row * 131 + col) > d / reach - 0.25) s = SYMBOL;
+							}
+						}
+						if (arriving) {
+							// he arrives cell by cell: nothing, then symbols, then dots
+							const n = random(row * 131 + col) * 1500;
+							if (n > age) s = NOTHING;
+							else if (n > age - 500 && s === DOTS) s = SYMBOL;
+						}
 						state[q] = s;
 					}
-
-				for (let y = 0, i = 0; y < h; y++) {
-					const row = Math.floor(y / ROW) * cols;
-					for (let x = 0; x < w; x++, i++)
-						dots[i] = bits[i] && state[row + (x >> 2)] === DOTS ? WHITE : 0;
 				}
+
+				compose();
 				a.putImageData(image, 0, 0);
 				g.clearRect(0, 0, canvas.width, canvas.height);
 				g.imageSmoothingEnabled = false;
@@ -269,15 +353,13 @@ export function engraving(url: string, covered: () => boolean): Attachment<HTMLC
 					const by = slip && row >= slip.row && row < slip.row + slip.rows ? slip.by * k : 0;
 					for (let col = 0; col < cols; col++, q++) {
 						if (state[q] !== SYMBOL || tones[q] < 0) continue;
-						const jump =
-							pointed && distance(col, row) < reach
-								? Math.floor(random(q * 7 + beat * 13) * 4) - 1
-								: 0;
+						const jump = near[q] ? Math.floor(random(q * 7 + beat * 13) * 4) - 1 : 0;
 						const dark = 1 - clamp(tones[q], 0, 1);
 						const s = clamp(Math.floor(dark * RAMP.length * 0.92) - jump, 0, RAMP.length - 1);
 						g.drawImage(symbols, s * cw, 0, cw, ch, col * cw + by, row * ch, cw, ch);
 					}
 				}
+				if (!still) cost += (performance.now() - started - cost) * 0.1;
 			}
 		};
 
