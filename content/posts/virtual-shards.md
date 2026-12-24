@@ -3,6 +3,7 @@ date = '2026-02-16'
 draft = false
 title = 'Virtual Database Sharding: A Flexible Approach'
 toc = true
+figure = 'martyrs'
 +++
 
 In this post, I want to share a strategy that I've been using for the past few months to handle **database sharding**. Sharding a database usually brings significant challenges, such as managing a growing number of shards, handling cross-shard transactions, and deciding exactly which data should be partitioned.

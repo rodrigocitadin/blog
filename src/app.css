@@ -1,0 +1,142 @@
+@font-face {
+	font-family: 'Redaction';
+	src: url('@fontsource/redaction/files/redaction-latin-400-normal.woff2') format('woff2');
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Redaction';
+	src: url('@fontsource/redaction/files/redaction-latin-400-italic.woff2') format('woff2');
+	font-style: italic;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Redaction';
+	src: url('@fontsource/redaction/files/redaction-latin-700-normal.woff2') format('woff2');
+	font-weight: 700;
+	font-display: swap;
+}
+/* The same typeface after too many photocopies. One letter per title. */
+@font-face {
+	font-family: 'Redaction 100';
+	src: url('@fontsource/redaction-100/files/redaction-100-latin-400-normal.woff2') format('woff2');
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Departure Mono';
+	src: url('@fontsource/departure-mono/files/departure-mono-latin-400-normal.woff2') format('woff2');
+	font-display: swap;
+}
+
+:root {
+	--ink: #15161a;
+	--grey: #55585e;
+	--blue: #1c35c9;
+	--paper: #ffffff;
+	--serif: 'Redaction', 'Times New Roman', serif;
+	--broken: 'Redaction 100', 'Redaction', serif;
+	--mono: 'Departure Mono', monospace;
+	/* Departure Mono is a pixel font, drawn on a grid of 11: 16.5 is one and a half. */
+	--small: 16.5px;
+}
+
+body {
+	margin: 0;
+	background: var(--paper);
+	color: var(--ink);
+	font-family: var(--serif);
+	font-size: 22px;
+	line-height: 1.45;
+}
+
+/* Redaction has local forms for Latin that turn some letters around. */
+[lang='la'] {
+	font-feature-settings: 'locl' 0;
+}
+
+a {
+	color: var(--blue);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+}
+a:hover {
+	background: var(--blue);
+	color: var(--paper);
+	text-decoration: none;
+}
+a:focus-visible,
+button:focus-visible {
+	outline: 2px solid var(--blue);
+	outline-offset: 4px;
+}
+a.quiet {
+	color: var(--ink);
+	text-decoration: none;
+}
+a.quiet:hover {
+	background: none;
+	color: var(--blue);
+}
+a.light {
+	color: var(--paper);
+}
+a.light:hover {
+	background: var(--paper);
+	color: var(--blue);
+}
+a.light:focus-visible {
+	outline-color: var(--paper);
+}
+
+/* Text that is still on its way, and letters that have just landed. */
+.scatter [data-scatter]:not([data-ready]) {
+	opacity: 0;
+}
+::highlight(veil) {
+	color: transparent;
+}
+::highlight(spark) {
+	color: var(--blue);
+}
+.ground ::highlight(spark) {
+	color: var(--paper);
+}
+
+.mono {
+	font-family: var(--mono);
+	font-size: var(--small);
+	line-height: 1.4;
+}
+.broken {
+	font-family: var(--broken);
+	color: var(--blue);
+}
+
+.wrap {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 1160px;
+	margin: 0 auto;
+	padding: 190px 24px 0;
+}
+/* A text beside a drawing, each centred on the other. */
+.pair {
+	display: flex;
+	gap: clamp(56px, 9vw, 128px);
+	align-items: center;
+}
+.pair > * {
+	min-width: 0;
+}
+
+@media (max-width: 800px) {
+	.wrap {
+		padding-top: 104px;
+	}
+	.pair {
+		flex-direction: column;
+		align-items: stretch;
+	}
+	.pair > * {
+		flex: none !important;
+	}
+}

@@ -1,0 +1,140 @@
+/* The text of a post comes from Markdown, so its styles cannot be scoped by Svelte. */
+.prose {
+	font-size: 21px;
+	line-height: 1.55;
+	overflow-wrap: break-word;
+}
+.prose > :first-child {
+	margin-top: 0;
+}
+.prose :is(h2, h3, h4) {
+	font-weight: 400;
+	letter-spacing: -0.02em;
+	line-height: 1.1;
+	text-wrap: balance;
+	scroll-margin-top: 24px;
+}
+.prose h2 {
+	margin: 2em 0 0.6em;
+	font-size: 38px;
+}
+.prose h3 {
+	margin: 1.8em 0 0.5em;
+	font-size: 28px;
+}
+.prose h4 {
+	margin: 1.6em 0 0.4em;
+	font-size: 23px;
+}
+.prose :is(h2, h3, h4):target {
+	color: var(--blue);
+}
+.prose p {
+	margin: 0 0 1.1em;
+	text-wrap: pretty;
+}
+.prose :is(ul, ol) {
+	margin: 0 0 1.1em;
+	padding-left: 1.3em;
+}
+.prose li {
+	margin: 0.35em 0;
+}
+.prose li::marker {
+	color: var(--blue);
+}
+/* Code, tables and formulas scroll on their own when the screen is narrow. */
+.prose :is(pre, .table, blockquote) {
+	overflow-x: auto;
+}
+.prose code {
+	font-family: var(--mono);
+	font-size: 0.79em;
+}
+.prose :not(pre) > code {
+	color: var(--blue);
+}
+.prose pre {
+	margin: 1.6em 0;
+	padding: 18px 20px;
+	border: 1px solid var(--ink);
+	font-family: var(--mono);
+	font-size: 16.5px;
+	line-height: 1.45;
+	tab-size: 4;
+}
+.prose pre code {
+	font-size: inherit;
+}
+.prose pre.mermaid {
+	border: 0;
+	padding: 0;
+	text-align: center;
+}
+.prose pre.mermaid:not([data-processed]) {
+	color: var(--grey);
+	text-align: left;
+}
+.prose pre.mermaid svg {
+	height: auto;
+}
+.prose blockquote {
+	margin: 1.6em 0;
+	padding-left: 20px;
+	border-left: 1px solid var(--blue);
+}
+.prose blockquote > :last-child {
+	margin-bottom: 0;
+}
+.prose .table {
+	margin: 1.6em 0;
+}
+.prose table {
+	border-collapse: collapse;
+	font-size: 18px;
+	line-height: 1.35;
+}
+.prose :is(th, td) {
+	padding: 9px 22px 9px 0;
+	border-bottom: 1px solid var(--ink);
+	text-align: left;
+	vertical-align: top;
+}
+.prose th {
+	font-family: var(--mono);
+	font-size: 16.5px;
+	font-weight: 400;
+	color: var(--blue);
+}
+.prose img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin: 2em auto;
+}
+.prose img.small {
+	max-width: min(100%, 420px);
+}
+.prose hr {
+	margin: 3em 0;
+	border: 0;
+	border-top: 1px solid var(--ink);
+}
+.prose .katex {
+	font-size: 1.05em;
+}
+@media (max-width: 800px) {
+	.prose {
+		font-size: 19px;
+	}
+	.prose h2 {
+		font-size: 31px;
+	}
+	.prose h3 {
+		font-size: 25px;
+	}
+	.prose pre {
+		padding: 14px;
+		font-size: 13px;
+	}
+}
