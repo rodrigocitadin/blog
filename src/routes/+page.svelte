@@ -60,9 +60,10 @@
 						I learned along the way.
 					</p>
 					<p {...scatter}>
-						The saints are here because of the geometry. Icon painters built a face out of circles,
-						and Fra Angelico drew his rooms in perspective, the same projection that puts a 3D scene
-						on a screen.
+						Why saints, mathematics and computers? I could just say that I like them. But
+						mathematics is closer to the divine than we tend to think. A proof holds only because
+						something holds it up, and beneath all of them is the one being that could not have
+						failed to exist. We call Him God.
 					</p>
 				</div>
 			</div>
